@@ -1,0 +1,44 @@
+TABELA DE CADASTRO DE INTERNAÇÃO: ricadint
+
+EXEMPLOS DE CONSULTAS
+
+QUANTIDADE DE PRONTUÁRIOS
+select
+
+anopro as ANO,
+mespro as MES,
+count(*) as QTD
+
+from ricadint
+
+group by mespro,anopro
+
+order by anopro desc
+
+PESQUISA DE PRONTUÁRIO NA TABELA COM FILTRO
+SELECT
+    CA.tp_atendimento AS TIPO_ATENDIMENTO,
+    case CA.tp_atendimento
+       when 'I' then 'INTERNO'
+       when 'E' then 'EXTERNO'
+    end TIPO_ATENDIMENTO,
+    PA.pront AS PRONTUARIO,
+    PA.nome AS NOME,
+    CA.data_hora_entrada AS DATA,
+    RI.reg AS REGISTRO,
+    PA.nasc AS NASCIMENTO,
+    PA.mae AS MAE,
+    PA.PAI AS PAI,
+    PA.ident AS IDENTIDADEPACIENTE,
+    PA.CPF AS CPF,
+    RI.conv AS CONVENIO,
+    CONV.nome AS NOMECONVENIO
+    --.remessa AS REMESSA
+
+FROM ATCABECATEND CA
+
+INNER JOIN RICADINT RI ON RI.ID_ATCABECATEND = CA.ID
+INNER JOIN RICADPAC PA ON PA.ID = CA.ID_RICADPAC
+INNER JOIN TBCONVEN CONV ON RI.conv = CONV.cod
+
+WHERE RI.PRONT =:PRONTUARIO
