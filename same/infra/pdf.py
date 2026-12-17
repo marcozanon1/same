@@ -2,6 +2,7 @@
 
 import os
 import re
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -10,6 +11,11 @@ import pytesseract
 
 from ..dominio import Resultado
 from ..identificacao import identificar, identificar_digitalizador
+
+if getattr(sys, "frozen", False):
+    pasta_ocr = Path(sys.executable).parent / "tesseract"
+    pytesseract.pytesseract.tesseract_cmd = str(pasta_ocr / "tesseract.exe")
+    os.environ["TESSDATA_PREFIX"] = str(pasta_ocr / "tessdata")
 
 
 def texto_ocr(imagem, *, validar_nome=False):

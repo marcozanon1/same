@@ -1,6 +1,6 @@
 # SAME — processamento de prontuários
 
-O SAME lê PDFs, consulta o atendimento no hospital e permite gravar os dados validados no MySQL local ou organizar os arquivos por tipo, ano e mês. **Somente a ação Renomear e mover retira PDFs da origem.**
+O SAME lê PDFs, consulta o atendimento no hospital e permite gravar os dados validados no SQLite local ou organizar os arquivos por tipo, ano e mês. **Somente a ação Renomear e mover retira PDFs da origem.**
 
 - [Uso diário no Windows](#uso-diário-no-windows)
 - [Como interpretar os resultados](#como-interpretar-os-resultados)
@@ -12,7 +12,7 @@ O SAME lê PDFs, consulta o atendimento no hospital e permite gravar os dados va
 
 ## Uso diário no Windows
 
-Se esta for a primeira execução, siga a [instalação](#primeira-instalação-no-windows). Com o ambiente preparado, dê dois cliques em **Abrir-SAME.bat** na pasta do projeto. Mantenha os PDFs, os arquivos de triagem e as pastas de destino em locais com acesso restrito. Os nomes finais contêm dados pessoais.
+Se esta for a primeira execução, siga a [instalação](#primeira-instalação-no-windows). Abra **SAME** pelo atalho da área de trabalho. Se usar o código-fonte, abra **Abrir-SAME.bat**. Mantenha os PDFs, os arquivos de triagem e as pastas de destino em locais com acesso restrito. Os nomes finais contêm dados pessoais.
 
 ### 1. Selecionar os documentos
 
@@ -23,17 +23,17 @@ Em **Pasta de origem dos PDFs**, clique em **Selecionar** e escolha a pasta que 
 | Lote novo | Ajuste **Processos** se necessário. Comece com 2. Clique em **Iniciar triagem** e escolha onde salvar o novo arquivo `.jsonl`. |
 | Lote já processado | Clique em **Abrir lote** e escolha o `.jsonl` original da triagem concluída. Para mover, selecione a mesma pasta de origem usada na triagem. |
 
-O JSONL guarda uma linha por documento, com o resultado da leitura e um ID de processamento. Ao concluir uma nova triagem, a janela seleciona o arquivo automaticamente. **Guarde esse arquivo para retomar o lote.** Refazer a triagem cria novos IDs e pode duplicar registros no MySQL.
+O JSONL guarda uma linha por documento, com o resultado da leitura e um ID de processamento. Ao concluir uma nova triagem, a janela seleciona o arquivo automaticamente. **Guarde esse arquivo para retomar o lote.** Refazer a triagem cria novos IDs e pode duplicar registros no SQLite.
 
 O SAME busca prontuário e registro na primeira página e o digitalizador na última. Marque **OCR completo** antes de iniciar se precisar dispensar os recortes de leitura. Mesmo nesse modo, o programa ignora as páginas intermediárias e inclui todas as páginas na contagem.
 
 ### 2. Consultar o hospital e decidir se deseja gravar
 
 1. Clique em **Testar conexão hospitalar** para verificar a conexão e o preparo da consulta sem buscar pacientes.
-2. Clique em **Validar** para consultar os candidatos no Firebird. Confira os totais em **Acompanhamento**. Essa operação preserva os PDFs e não grava no MySQL.
-3. Se precisar registrar os dados localmente, verifique se o MySQL está em execução, clique em **Gravar no MySQL** e confirme. O programa consulta o hospital novamente e grava os documentos válidos.
+2. Clique em **Validar** para consultar os candidatos no Firebird. Confira os totais em **Acompanhamento**. Essa operação preserva os PDFs e não grava no SQLite.
+3. Se precisar registrar os dados localmente, clique em **Gravar localmente** e confirme. O programa consulta o hospital novamente e grava os documentos válidos.
 
-A gravação no MySQL é opcional e independente da movimentação. Nenhuma etapa inicia a seguinte automaticamente.
+A gravação no SQLite é opcional e independente da movimentação. Nenhuma etapa inicia a seguinte automaticamente.
 
 ### 3. Simular e mover os PDFs
 
@@ -65,7 +65,7 @@ O painel **Acompanhamento** mostra a operação atual, a quantidade processada e
 | `revisao_incompleto`, `revisao_ilegivel`, `revisao_conflito` | Confira a legibilidade e os rótulos da primeira página em ambiente autorizado. |
 | Sem correspondência ou múltiplas correspondências | O hospital não retornou um único atendimento para o par de chaves. Encaminhe para revisão. |
 | `dados_incompletos_ou_invalidos` | Confira os campos obrigatórios, incluindo o digitalizador e a quantidade de páginas. |
-| IDs já gravados | O MySQL preservou o registro existente desse ID. |
+| IDs já gravados | O SQLite preservou o registro existente desse ID. |
 | Já organizados | O PDF foi reconhecido no destino. Nenhuma nova movimentação foi necessária. |
 | Conflitos de destino ou `arquivo_alterado` | Confira a origem e o destino antes de tentar novamente. Não sobrescreva arquivos. |
 | Conferir origem e destino | A movimentação exige revisão. Pode haver uma cópia nas duas pastas. Confira ambas antes de remover qualquer arquivo. |
@@ -79,7 +79,33 @@ Clique em **Cancelar operação** e aguarde o término da tarefa em andamento. U
 
 ## Primeira instalação no Windows
 
-### Preparar o programa
+### Instalar pelo executável
+
+Execute `Instalar-SAME.exe` na conta Windows de quem vai operar o SAME. O instalador cria atalhos na área de trabalho e no menu Iniciar e inclui Python, PDFium, SQLite e Tesseract em português. Não é preciso instalar Docker ou manter um serviço de banco local.
+
+Para configurar o hospital, abra `%LOCALAPPDATA%\SAME\.env` no Bloco de Notas, preencha os parâmetros do Firebird indicados abaixo e clique em **Testar conexão hospitalar**. O instalador preserva a configuração existente. O arquivo contém credenciais e deve ficar restrito ao usuário autorizado.
+
+### Banco individual e cópia de segurança
+
+O SAME cria `%LOCALAPPDATA%\SAME\banco\same.db` ao abrir a primeira operação de gravação. No Linux, usa `~/.local/share/SAME/banco/same.db`. Duas pessoas que usam a mesma conta do sistema compartilham o histórico. Use contas individuais. A deduplicação por ID vale dentro de cada banco.
+
+**Histórico local** mostra o total de documentos gravados hoje, nos seis dias anteriores e antes desse período. A consulta funciona sem rede, assim como a triagem. Validar, gravar a partir da triagem comum, simular e mover exigem acesso ao Firebird.
+
+O SQLite não cifra o arquivo por conta própria. Restrinja as permissões e use armazenamento criptografado conforme as regras do hospital. Para fazer backup, feche todas as instâncias e comandos do SAME, copie a pasta `banco` inteira para um local protegido e guarde os JSONLs concluídos separadamente. A desinstalação preserva o banco e o `.env`. Não use uma pasta compartilhada para o banco.
+
+### Gerar o instalador (equipe técnica)
+
+No GitHub, após integrar o fluxo à branch padrão, acesse **Actions → Instalador do SAME → Run workflow**. Baixe o artefato `Instalar-SAME` e extraia o executável. O fluxo é manual e inclui apenas o modelo de configuração vazio.
+
+Para compilar localmente, use Windows x64 com Python 3.14 no PATH, Tcl/Tk, Tesseract com `por` e Inno Setup 6. Na raiz do projeto, execute no PowerShell
+
+```powershell
+.\windows\compilar.ps1
+```
+
+Se necessário, informe os caminhos com `-Interpretador`, `-Tesseract` (pasta), `-Modelo` (arquivo de idioma) e `-ISCC`. O script executa testes, gera `dist\SAME\SAME.exe` com PyInstaller, verifica a abertura da janela e gera `dist\Instalar-SAME.exe`. Distribua o instalador. O executável interno depende dos arquivos ao lado dele. Antes de distribuir, teste a instalação e a triagem de um PDF sintético em uma conta Windows limpa.
+
+### Executar pelo código-fonte (alternativa)
 
 Instale o Python 3.14 com Tcl/Tk e o iniciador `py`. Instale também o Tesseract com o idioma português e inclua a pasta do executável no `PATH`. Abra o PowerShell na pasta que contém `Abrir-SAME.bat` e execute os comandos abaixo. Se o ambiente `.venv` já estiver preparado, pule a criação.
 
@@ -92,7 +118,7 @@ tesseract --list-langs
 
 Feche a janela de teste do Tkinter e confira se a lista do Tesseract inclui `por`. A triagem local já pode ser usada sem conexão com bancos de dados.
 
-### Configurar os acessos
+### Configurar os acessos pelo código-fonte
 
 Crie o arquivo `.env` ao lado de `.env.example` somente se ele ainda não existir. Mantenha as credenciais fora do Git e restrinja o acesso ao arquivo.
 
@@ -104,16 +130,8 @@ notepad .env
 | Recurso | Configuração |
 |---|---|
 | Consulta, simulação e movimentação | Conecte-se à rede hospitalar. Preencha `FIREBIRD_HOST`, `FIREBIRD_DATABASE`, `FIREBIRD_USER` e `FIREBIRD_PASSWORD` com os dados da conta de leitura. Confirme a porta, o charset e o tempo limite com a equipe responsável. |
-| Gravação local | Para usar o MySQL do projeto, instale o Docker com Compose e defina senhas distintas para `MYSQL_PASSWORD` e `MYSQL_ROOT_PASSWORD` antes de criar o volume. Em instalação existente, mantenha as credenciais em uso. |
+| Gravação local | O SQLite é integrado ao Python. Use uma conta com permissão para gravar no próprio perfil. |
 | Destino na rede | Confirme que a unidade `S:` está mapeada para o usuário que abre o SAME e que a pasta `S:\DIGITALIZADOS COM OCR` existe. |
-
-Se for usar o MySQL do projeto, inicie o Docker e execute no PowerShell. O Compose fornece apenas o MySQL local.
-
-```powershell
-docker compose config -q
-docker compose up -d --wait
-docker compose ps
-```
 
 Abra **Abrir-SAME.bat**. Para iniciar pelo PowerShell e acompanhar eventuais erros de inicialização, use `.\.venv\Scripts\python.exe interface.py`.
 
@@ -121,13 +139,13 @@ Abra **Abrir-SAME.bat**. Para iniciar pelo PowerShell e acompanhar eventuais err
 
 | Sintoma | Verificação |
 |---|---|
-| A janela não abre | Confirme que `.venv\Scripts\pythonw.exe` existe e repita o teste do Tkinter. Execute a interface pelo PowerShell. |
-| **Validar** ou **Gravar no MySQL** desabilitado | Conclua a triagem ou abra um JSONL concluído. Aguarde qualquer operação em curso. |
+| A janela não abre | Na versão instalada, repare a instalação. Pelo código-fonte, confirme que `.venv\Scripts\pythonw.exe` existe e repita o teste do Tkinter. Execute a interface pelo PowerShell. |
+| **Validar** ou **Gravar localmente** desabilitado | Conclua a triagem ou abra um JSONL concluído. Aguarde qualquer operação em curso. |
 | **Simular** ou **Renomear e mover** desabilitado | Além do lote, preencha as pastas de origem e destino. |
 | O JSONL já existe | Para uma triagem nova, escolha outro nome. Para retomar, use **Abrir lote**. |
 | Falha de OCR | Confira `tesseract --list-langs`, o idioma `por` e o acesso aos PDFs. Reabra o programa após alterar o `PATH`. |
 | Falha na conexão hospitalar | Confira a rede, o bloco Firebird do `.env` e **Testar conexão hospitalar**. |
-| Falha ao gravar | Confira as credenciais locais, `docker compose ps` e a existência da tabela `prontuarios`. |
+| Falha ao gravar | Confira o espaço livre, as permissões do perfil e se outro processo está gravando no banco. |
 | Unidade de destino indisponível | Abra a pasta pelo Explorador de Arquivos com a mesma conta usada no SAME e confira as permissões. |
 
 ## Comandos de terminal
@@ -177,7 +195,7 @@ python hospital.py --testar
 python hospital.py --triagem triagem.jsonl
 ```
 
-Para repetir a validação e gravar os documentos válidos no MySQL local, use
+Para repetir a validação e gravar os documentos válidos no SQLite local, use
 
 ```bash
 python hospital.py --triagem triagem.jsonl --gravar
@@ -191,7 +209,7 @@ O programa reaproveita consultas do mesmo par em blocos de 500 documentos. O ter
 
 Use o JSONL de uma triagem concluída e indique em `--origem` a mesma pasta fornecida ao `processar.py`. Restrinja o acesso à pasta e ao JSONL, pois os nomes finais contêm dados pessoais. Evite alterações nos PDFs e nas pastas durante o processamento.
 
-Primeiro simule. Depois de conferir as contagens, execute com `--aplicar` para mover os PDFs válidos. Ambas as operações consultam o Firebird em modo de leitura e são independentes da gravação no MySQL.
+Primeiro simule. Depois de conferir as contagens, execute com `--aplicar` para mover os PDFs válidos. Ambas as operações consultam o Firebird em modo de leitura e são independentes da gravação no SQLite.
 
 ```bash
 python renomear.py --triagem triagem.jsonl --origem . --destino "S:\DIGITALIZADOS COM OCR\prontuarios"
@@ -227,43 +245,9 @@ python -m pip install -r requirements.txt
 tesseract --list-langs
 ```
 
-### MySQL com Docker Compose
-
-Na primeira execução em um novo ambiente, crie o arquivo de configuração se ele ainda não existir.
-
-```bash
-if [ ! -e .env ]; then
-  (umask 077
-   sed -e "s/^MYSQL_PASSWORD=$/MYSQL_PASSWORD=$(openssl rand -hex 32)/" \
-       -e "s/^MYSQL_ROOT_PASSWORD=$/MYSQL_ROOT_PASSWORD=$(openssl rand -hex 32)/" \
-       .env.example > .env)
-fi
-chmod 600 .env
-docker compose up -d --wait
-docker compose ps
-```
-
-O banco `same` escuta em `127.0.0.1:3306`. Use o usuário `same_app` e a senha `MYSQL_PASSWORD` do arquivo local `.env`. Para abrir o cliente SQL com as credenciais configuradas, execute
-
-```bash
-docker compose exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"'
-```
-
-Na criação do volume `mysql_data`, o MySQL executa `docker/mysql/01-schema.sql` e `docker/mysql/02-prontuarios.sql` e configura as credenciais. Alterações posteriores no SQL ou nas senhas do arquivo `.env` precisam ser aplicadas também ao banco existente.
-
-A tabela `extracoes_prontuario` aceita o SHA-256 do PDF em hexadecimal, o número da página a partir de 1 e o texto extraído, dados em JSON ou ambos. O script `ler_pdf.py` ainda envia o texto apenas para a saída padrão.
-
-Use `docker compose down` para parar e remover o contêiner preservando o volume. Não use `-v`, pois essa opção apaga os dados. Mantenha o arquivo `.env`, os prontuários e as extrações fora do Git.
-
-### Envio de documentos ao MySQL local
+### Envio de documentos ao SQLite individual
 
 O módulo `enviar_banco.py` grava os seis campos da renomeação, o digitalizador e a quantidade total de páginas do PDF, incluindo a folha de identificação. Cada linha da tabela `prontuarios` representa um documento. O ID da triagem e a data de criação são campos de controle. A tabela não guarda o PDF nem o texto do OCR.
-
-Em um volume novo, o Compose cria a tabela automaticamente. Em um volume anterior à migração, aplique uma vez com o MySQL em execução.
-
-```bash
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE"' < docker/mysql/02-prontuarios.sql
-```
 
 O comando `hospital.py --triagem triagem.jsonl --gravar` acrescenta em memória ao resultado de cada candidato o objeto `internacao` com a única internação retornada pelo hospital. Preserve o ID e os dois identificadores da triagem. Um exemplo fictício de linha de entrada é
 
@@ -271,17 +255,30 @@ O comando `hospital.py --triagem triagem.jsonl --gravar` acrescenta em memória 
 {"id":"00000000000000000000000000000001","estado":"candidato","prontuario":"001234","registro":"000056","digitalizador":"Equipe Sintética","quantidade_paginas":120,"internacao":{"nome_paciente":"Paciente Fictício","cpf":"012.345.678-90","data_internacao":"2025-04-02","registro":"000056","prontuario":"001234","convenio":"Convênio Teste"}}
 ```
 
-O comando `enviar_banco.py` exige um JSONL já enriquecido com `internacao`. A consulta hospitalar mantém esse objeto em memória e preserva o JSONL original. Para gravar a partir da triagem comum, use **Gravar no MySQL** ou `hospital.py --triagem triagem.jsonl --gravar`. Para um arquivo já enriquecido, execute
+O comando `enviar_banco.py` exige um JSONL já enriquecido com `internacao`. A consulta hospitalar mantém esse objeto em memória e preserva o JSONL original. Para gravar a partir da triagem comum, use **Gravar localmente** ou `hospital.py --triagem triagem.jsonl --gravar`. Para um arquivo já enriquecido, execute
 
 ```bash
 python enviar_banco.py enriquecido.jsonl
 ```
 
-Também é possível chamar `enviar(conexao, documentos)` diretamente com um iterável de dicionários e uma conexão dedicada criada por `conectar()`. O módulo usa as credenciais locais do `.env`. Processa até 500 entradas por transação e confirma cada lote separadamente.
+Também é possível chamar `enviar(conexao, documentos)` diretamente com um iterável de dicionários e uma conexão dedicada criada por `conectar()`. Feche a conexão com `contextlib.closing` após o uso. Processa até 500 entradas por transação e confirma cada lote separadamente.
 
 - Registros incompletos, chaves divergentes, CPF inválido ou data inválida entram na contagem `revisao`. O programa retorna código 1 quando há itens para revisão ou falha de execução. Um arquivo de triagem sem os dados hospitalares não gera gravações.
 - Reenviar o mesmo ID mantém a linha original e incrementa `ids_existentes`. Em caso de falha, reenvie o mesmo arquivo. Uma nova execução da triagem gera IDs novos, mesmo para PDFs já processados.
-- Para testar a integração, execute `TESTAR_MYSQL=1 python -m unittest -v` com o MySQL disponível. Os dados fictícios ficam em uma tabela temporária da sessão.
+- A suíte `python -m unittest -v` usa bancos SQLite temporários e dados sintéticos.
+
+### Migração opcional do MySQL antigo
+
+O SAME inicia com um banco individual vazio. Se já houver dados, preserve o volume e o `.env` antigos. **Migre somente se o usuário de destino estiver autorizado a receber todos os registros da tabela**. Um banco compartilhado não identifica quais linhas pertencem a cada operador.
+
+Com a origem em execução, na conta de destino e no ambiente Python do projeto, mantenha as variáveis antigas `MYSQL_PASSWORD`, `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER` e `MYSQL_DATABASE` no `.env` do projeto. Execute
+
+```bash
+python -m pip install mysql-connector-python==26.10.0
+python migrar_mysql.py --confirmar
+```
+
+O utilitário lê apenas `prontuarios` em transação de leitura, valida os dados e copia os IDs e horários de criação para SQLite em blocos de até 500 linhas. Verifique as contagens de gravação, IDs existentes e revisão. Repetir a migração preserva os IDs já importados. O Compose e os scripts em `docker/mysql/` permanecem para acesso ao legado.
 
 ## Arquitetura
 
@@ -290,7 +287,7 @@ Também é possível chamar `enviar(conexao, documentos)` diretamente com um ite
 | `same/dominio.py` e `same/identificacao.py` | Modelos, validações e identificação de campos em texto |
 | `same/triagem.py` e `same/atendimentos.py` | Processamento paralelo, validação hospitalar e envio por lotes |
 | `same/renomeacao.py` | Nome final e movimentação por tipo, ano e mês |
-| `same/infra/` | PDFium, Tesseract, JSONL, configuração, Firebird e MySQL |
+| `same/infra/` | PDFium, Tesseract, JSONL, configuração, Firebird e SQLite |
 | `same/servicos.py` | Operações públicas para o terminal e a interface |
 | `same/interface.py` | Janela local em Tkinter |
 | `same/tarefas.py` | Execução em segundo plano, progresso e cancelamento |
@@ -314,5 +311,5 @@ def iniciar_validacao(triagem: Path) -> Tarefa:
 
 - Use `tarefa.progresso()` para obter `estado`, `processados`, `totais` e `erro`. A triagem atualiza as contagens por PDF e os serviços de banco por bloco. Não há contagem prévia da pasta. Exiba a quantidade processada e os motivos de revisão.
 - Enquanto o estado for `executando` ou `cancelando`, mantenha o temporizador ativo. Nos estados `concluida`, `cancelada` ou `falha`, encerre a atualização. Uma tarefa concluída pode conter itens para revisão. Evite `aguardar()` na thread da tela.
-- O botão de cancelamento chama `tarefa.cancelar()`. O cancelamento é cooperativo. OCR e consultas já iniciados podem demorar a terminar. Um JSONL parcial permanece no disco e transações já confirmadas permanecem no MySQL. Não envie automaticamente uma triagem interrompida.
+- O botão de cancelamento chama `tarefa.cancelar()`. O cancelamento é cooperativo. OCR e consultas já iniciados podem demorar a terminar. Um JSONL parcial permanece no disco e transações já confirmadas permanecem no SQLite. Não envie automaticamente uma triagem interrompida.
 - Para testar a conexão, use `Tarefa(testar_hospital)` com a função de `same.servicos`. Para uma ação explícita de gravação, use `Tarefa(validar_triagem, triagem, gravar=True)`. Cada operação abre e fecha suas próprias conexões. Não compartilhe conexões entre telas ou tarefas.

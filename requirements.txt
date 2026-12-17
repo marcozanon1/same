@@ -6,7 +6,6 @@ fastapi==0.168.1
 firebirdsql==1.5.1
 h11==0.16.0
 idna==3.22
-mysql-connector-python==26.10.0
 opentelemetry-api==1.46.2
 packaging==26.4
 pillow==13.0.0

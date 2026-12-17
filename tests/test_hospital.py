@@ -63,9 +63,9 @@ class TesteHospital(unittest.TestCase):
             ([(1234, 56, "Teste", None, *LINHA[4:])], "dados_incompletos_ou_invalidos"),
         ]:
             self.cursor.fetchall.return_value = linhas
-            mysql = MagicMock()
-            self.assertEqual(processar_lote(self.fb, [exemplo()], mysql), {estado: 1})
-            mysql.cursor.assert_not_called()
+            banco = MagicMock()
+            self.assertEqual(processar_lote(self.fb, [exemplo()], banco), {estado: 1})
+            banco.executemany.assert_not_called()
 
     def test_cache_por_par(self):
         itens = [exemplo(), exemplo(2), {**exemplo(3), "registro": "000057"}]
@@ -76,7 +76,7 @@ class TesteHospital(unittest.TestCase):
 
     def test_timeout(self):
         self.cursor.execute.side_effect = TimeoutError()
-        mysql = MagicMock()
+        banco = MagicMock()
         with self.assertRaises(TimeoutError):
-            processar_lote(self.fb, [exemplo()], mysql)
-        mysql.cursor.assert_not_called()
+            processar_lote(self.fb, [exemplo()], banco)
+        banco.executemany.assert_not_called()

@@ -7,12 +7,13 @@ from pathlib import Path
 from .atendimentos import enviar, processar_lote
 from .infra.firebird import CONSULTA, conectar_hospital
 from .infra.jsonl import ler_jsonl
-from .infra.mysql import conectar
+from .infra.sqlite import conectar, historico
 from .renomeacao import Organizador
 from .tarefas import Controle
 from .triagem import triar
 
 __all__ = [
+    "consultar_historico",
     "importar_documentos",
     "organizar_triagem",
     "testar_hospital",
@@ -33,23 +34,23 @@ def testar_hospital(*, controle: Controle | None = None) -> dict:
 def validar_triagem(
     arquivo: Path, *, gravar: bool = False, controle: Controle | None = None
 ) -> dict:
-    """Consulta o hospital. Apenas gravar=True abre uma conexão com o MySQL."""
+    """Consulta o hospital. Apenas gravar=True abre uma conexão com o SQLite."""
     if controle:
         controle.verificar()
     with (
         arquivo.open(encoding="utf-8") as entrada,
         closing(conectar_hospital()) as fb,
-        conectar() if gravar else nullcontext() as mysql,
+        closing(conectar()) if gravar else nullcontext() as banco,
     ):
-        return processar_lote(fb, ler_jsonl(entrada), mysql, controle=controle)
+        return processar_lote(fb, ler_jsonl(entrada), banco, controle=controle)
 
 
 def importar_documentos(arquivo: Path, *, controle: Controle | None = None) -> dict:
     """Grava um JSONL já enriquecido, sem consultar o Firebird."""
     if controle:
         controle.verificar()
-    with arquivo.open(encoding="utf-8") as entrada, conectar() as mysql:
-        return enviar(mysql, ler_jsonl(entrada), controle=controle)
+    with arquivo.open(encoding="utf-8") as entrada, closing(conectar()) as banco:
+        return enviar(banco, ler_jsonl(entrada), controle=controle)
 
 
 def organizar_triagem(
@@ -88,3 +89,11 @@ def triar_para_interface(
         os.link(parcial, saida)
         parcial.unlink()
     return resumo
+
+
+def consultar_historico(*, controle: Controle) -> dict:
+    controle.verificar()
+    totais = historico()
+    controle.verificar()
+    controle.atualizar(totais)
+    return totais

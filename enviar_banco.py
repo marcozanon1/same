@@ -1,13 +1,12 @@
-"""Grava no MySQL local triagens enriquecidas pela consulta hospitalar."""
+"""Grava no SQLite local triagens enriquecidas pela consulta hospitalar."""
 
 import argparse
 import json
+import sqlite3
 from pathlib import Path
 
-import mysql.connector
-
 from same.atendimentos import enviar
-from same.infra.mysql import conectar
+from same.infra.sqlite import conectar
 from same.servicos import importar_documentos
 
 __all__ = ["conectar", "enviar", "main"]
@@ -19,8 +18,8 @@ def main():
     args = parser.parse_args()
     try:
         totais = importar_documentos(args.arquivo)
-    except (OSError, KeyError, ValueError, mysql.connector.Error):
-        print('{"erro": "falha_entrada_ou_mysql"}')
+    except (OSError, KeyError, ValueError, sqlite3.Error):
+        print('{"erro": "falha_entrada_ou_sqlite"}')
         return 1
     print(json.dumps(totais))
     return int(totais["revisao"] > 0)

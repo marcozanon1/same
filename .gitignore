@@ -6,3 +6,9 @@ __pycache__/
 *.[pP][dD][fF]
 *.jsonl
 arquivosutils/
+*.db
+*.db-*
+*.sqlite*
+build/
+dist/
+*.spec

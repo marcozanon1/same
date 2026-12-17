@@ -60,18 +60,18 @@ class TesteTarefas(unittest.TestCase):
 
     @patch("same.servicos.conectar")
     @patch("same.servicos.conectar_hospital")
-    def test_simulacao_sem_mysql(self, conectar_fb, conectar_mysql):
+    def test_simulacao_sem_banco(self, conectar_fb, conectar_banco):
         self.saida.write_text(json.dumps(exemplo()))
         cursor = conectar_fb.return_value.cursor.return_value.__enter__.return_value
         cursor.fetchall.return_value = [LINHA]
         final = Tarefa(validar_triagem, self.saida).aguardar(5)
         self.assertEqual(final.totais, {"validados": 1})
-        conectar_mysql.assert_not_called()
+        conectar_banco.assert_not_called()
         conectar_fb.return_value.close.assert_called_once()
 
     @patch("same.servicos.conectar")
     @patch("same.servicos.conectar_hospital")
-    def test_cancelar_antes_da_gravacao(self, conectar_fb, conectar_mysql):
+    def test_cancelar_antes_da_gravacao(self, conectar_fb, conectar_banco):
         self.saida.write_text(json.dumps(exemplo()))
         iniciou, liberar = Event(), Event()
 
@@ -89,7 +89,7 @@ class TesteTarefas(unittest.TestCase):
         finally:
             liberar.set()
         self.assertEqual(tarefa.aguardar(5).estado, "cancelada")
-        conectar_mysql.return_value.__enter__.return_value.cursor.assert_not_called()
+        conectar_banco.return_value.executemany.assert_not_called()
         conectar_fb.return_value.close.assert_called_once()
 
     def test_erros_sem_dados_sensiveis(self):

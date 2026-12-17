@@ -5,7 +5,7 @@ from itertools import batched
 
 from .dominio import Documento
 from .infra.firebird import consultar
-from .infra.mysql import gravar_lote
+from .infra.sqlite import gravar_lote
 from .tarefas import Controle
 
 TAMANHO_LOTE = 500
@@ -30,7 +30,7 @@ def enviar(conexao, documentos, *, controle=None):
     return totais
 
 
-def processar_lote(firebird, itens, mysql=None, *, controle=None, organizar=None):
+def processar_lote(firebird, itens, banco=None, *, controle=None, organizar=None):
     controle = controle or Controle()
     totais = Counter()
     for lote in batched(itens, TAMANHO_LOTE):
@@ -65,9 +65,9 @@ def processar_lote(firebird, itens, mysql=None, *, controle=None, organizar=None
             for item, doc in validados:
                 controle.verificar()
                 totais[organizar(item, doc)] += 1
-        elif mysql is None:
+        elif banco is None:
             totais["validados"] += len(validados)
         elif validados:
-            totais.update(gravar_lote(mysql, [doc for _, doc in validados]))
+            totais.update(gravar_lote(banco, [doc for _, doc in validados]))
         controle.atualizar(totais)
     return totais

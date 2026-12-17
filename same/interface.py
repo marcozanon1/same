@@ -20,9 +20,10 @@ DESTINO = r"S:\DIGITALIZADOS COM OCR\prontuarios"
 
 ACOES = {
     "teste": "Conexão hospitalar",
+    "historico": "Histórico local",
     "triagem": "Triagem de PDFs",
     "validar": "Validação hospitalar",
-    "gravar": "Gravação no MySQL",
+    "gravar": "Gravação local",
     "simular": "Simulação de destino",
     "mover": "Movimentação de PDFs",
 }
@@ -32,6 +33,9 @@ ERROS = {
     "falha_operacao": "Verifique os acessos, a configuração e os arquivos do lote.",
 }
 ROTULOS = {
+    "hoje": "Gravados hoje",
+    "seis_dias": "Nos 6 dias anteriores",
+    "anteriores": "Há 7 dias ou mais",
     "candidato": "Candidatos à consulta",
     "com_digitalizador": "Com digitalizador",
     "ids_existentes": "IDs já gravados",
@@ -155,6 +159,10 @@ class Janela:
             topo, "teste", "Testar conexão hospitalar", fundo="#20465a", cor=BRANCO
         ).pack(side="right")
 
+        self.acao(
+            topo, "historico", "Histórico local", fundo="#20465a", cor=BRANCO
+        ).pack(side="right", padx=10)
+
     def entradas(self, corpo):
         quadro = painel(corpo)
         quadro.grid(row=0, column=0, sticky="ew", padx=(0, 18), pady=(0, 16))
@@ -207,7 +215,7 @@ class Janela:
         quadro.columnconfigure(1, weight=1)
         etapas = [
             ("Triagem", [("triagem", "Iniciar triagem")]),
-            ("Hospital", [("validar", "Validar"), ("gravar", "Gravar no MySQL")]),
+            ("Hospital", [("validar", "Validar"), ("gravar", "Gravar localmente")]),
             ("Organização", [("simular", "Simular"), ("mover", "Renomear e mover")]),
         ]
         for i, (nome, acoes) in enumerate(etapas):
@@ -326,6 +334,7 @@ class Janela:
         for codigo, b in self.botoes.items():
             pronto = {
                 "teste": True,
+                "historico": True,
                 "triagem": origem,
                 "validar": lote,
                 "gravar": lote,
@@ -370,12 +379,14 @@ class Janela:
                 processos=processos,
                 completo=self.completo.get(),
             )
+        elif codigo == "historico":
+            tarefa = Tarefa(servicos.consultar_historico)
         elif codigo == "teste":
             tarefa = Tarefa(servicos.testar_hospital)
         elif codigo in ("validar", "gravar"):
             gravar = codigo == "gravar"
             if gravar and not self.confirmar(
-                "Gravar os documentos válidos deste lote no MySQL local?"
+                "Gravar os documentos válidos deste lote no banco SQLite deste usuário?"
             ):
                 return
             tarefa = Tarefa(servicos.validar_triagem, lote, gravar=gravar)
@@ -438,6 +449,7 @@ class Janela:
             if self.codigo == "triagem":
                 self.arquivo.set(str(self.saida))
             aviso = {
+                "historico": "Documentos gravados neste perfil, por data de gravação.",
                 "teste": "Conexão e consulta preparadas com sucesso.",
                 "triagem": "Triagem concluída. Confira os resultados antes de validar.",
                 "validar": "Validação concluída sem gravação.",

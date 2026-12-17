@@ -1,0 +1,35 @@
+name: Instalador do SAME
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  instalador:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Preparar OCR e compilar
+        shell: pwsh
+        run: |
+          choco install tesseract --yes --no-progress
+          if ($LASTEXITCODE) { throw "Falha ao instalar OCR." }
+          $modelo = "$env:RUNNER_TEMP\por.traineddata"
+          Invoke-WebRequest https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/por.traineddata -OutFile $modelo
+          if ((Get-FileHash $modelo).Hash -ne 'c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb') {
+            throw "Modelo de OCR inesperado."
+          }
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE) { throw "Falha ao instalar Inno Setup." }
+          }
+          .\windows\compilar.ps1 -Modelo $modelo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Instalar-SAME
+          path: dist/Instalar-SAME.exe
+          if-no-files-found: error
+          retention-days: 7

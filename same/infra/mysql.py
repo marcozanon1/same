@@ -1,14 +1,16 @@
-"""Persistência transacional de documentos validados."""
+"""Leitura opcional do MySQL legado para migração única ao perfil atual."""
 
 from collections import Counter
-
-import mysql.connector
+from itertools import batched
 
 from ..dominio import Documento
 from .config import carregar
+from .sqlite import inserir, parametros
 
 
-def conectar():
+def conectar_legado():
+    import mysql.connector
+
     ambiente = carregar()
     return mysql.connector.connect(
         host=ambiente.get("MYSQL_HOST", "127.0.0.1"),
@@ -18,56 +20,30 @@ def conectar():
         database=ambiente.get("MYSQL_DATABASE", "same"),
         charset="utf8mb4",
         connection_timeout=10,
-        autocommit=False,
+        time_zone="+00:00",
     )
 
 
-INSERIR = """
-INSERT INTO prontuarios
-(id_processamento, nome_paciente, cpf, data_internacao, registro, prontuario,
- convenio, digitalizador, quantidade_paginas)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-"""
-
-
-def parametros(doc: Documento):
-    dados = doc.internacao
-    return (
-        doc.id,
-        dados.nome_paciente,
-        dados.cpf,
-        dados.data_internacao,
-        dados.registro,
-        dados.prontuario,
-        dados.convenio,
-        doc.digitalizador,
-        doc.quantidade_paginas,
-    )
-
-
-def gravar_lote(conexao, documentos: list[Documento]):
-    valores = [parametros(doc) for doc in documentos]
+def migrar(origem, destino):
     totais = Counter()
-    try:
-        with conexao.cursor() as cursor:
-            try:
-                cursor.executemany(INSERIR, valores)
-                totais["gravados"] = len(valores)
-            except mysql.connector.IntegrityError as erro:
-                if erro.errno != 1062:
-                    raise
-                # Um reenvio não deve bloquear os novos itens do mesmo lote.
-                conexao.rollback()
-                for linha in valores:
-                    try:
-                        cursor.execute(INSERIR, linha)
-                        totais["gravados"] += 1
-                    except mysql.connector.IntegrityError as duplicado:
-                        if duplicado.errno != 1062:
-                            raise
-                        totais["ids_existentes"] += 1
-        conexao.commit()
-    except mysql.connector.Error:
-        conexao.rollback()
-        raise
+    origem.start_transaction(readonly=True)
+    with origem.cursor(dictionary=True, buffered=False) as cursor:
+        cursor.execute("""
+            SELECT id_processamento AS id, nome_paciente, cpf, data_internacao,
+                   registro, prontuario, convenio, digitalizador, quantidade_paginas, criado_em
+            FROM prontuarios ORDER BY id_processamento
+        """)
+        for lote in batched(cursor, 500):
+            linhas = []
+            for item in lote:
+                try:
+                    doc = Documento.model_validate(
+                        {**item, "estado": "candidato", "internacao": item}
+                    )
+                except ValueError:
+                    totais["revisao"] += 1
+                    continue
+                linhas.append(parametros(doc, item["criado_em"].isoformat(" ")))
+            if linhas:
+                totais.update(inserir(destino, linhas))
     return totais

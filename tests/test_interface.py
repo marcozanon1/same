@@ -73,6 +73,31 @@ class TesteJanela(unittest.TestCase):
         self.assertNotIn("privado", self.j.aviso["text"])
         self.assertEqual(self.j.botoes["validar"]["state"], "normal")
 
+    def test_gravacao_e_historico(self):
+        import json
+
+        from tests.test_enviar_banco import exemplo
+        from tests.test_hospital import LINHA
+
+        self.saida.write_text(json.dumps(exemplo()))
+        self.j.arquivo.set(str(self.saida))
+        with (
+            patch("same.infra.sqlite.pasta_usuario", return_value=self.pasta),
+            patch.object(self.j, "confirmar", return_value=True),
+            patch("same.servicos.conectar_hospital") as conectar,
+        ):
+            cursor = conectar.return_value.cursor.return_value.__enter__.return_value
+            cursor.fetchall.return_value = [LINHA]
+            self.j.botoes["gravar"].invoke()
+            self.concluir()
+            self.j.arquivo.set("")
+            self.j.botoes["historico"].invoke()
+            self.concluir()
+            conectar.assert_called_once()
+            self.assertEqual(self.j.quantidade["text"], "1")
+            self.assertEqual(len(self.j.tabela.get_children()), 3)
+            self.assertNotIn("Paciente", self.j.aviso["text"])
+
     def test_confirmacoes(self):
         self.j.arquivo.set(str(self.saida))
         with (

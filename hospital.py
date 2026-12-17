@@ -3,9 +3,9 @@
 import argparse
 import json
 from pathlib import Path
+from sqlite3 import Error as ErroSQLite
 
 import firebirdsql
-from mysql.connector import Error as ErroMySQL
 
 from same.infra.firebird import ConfiguracaoIncompleta
 from same.servicos import testar_hospital, validar_triagem
@@ -19,7 +19,7 @@ def main():
     )
     grupo.add_argument("--triagem", type=Path, help="Arquivo JSONL do processar.py")
     parser.add_argument(
-        "--gravar", action="store_true", help="Envia os documentos validados ao MySQL"
+        "--gravar", action="store_true", help="Envia os documentos validados ao SQLite"
     )
     args = parser.parse_args()
     if args.testar and args.gravar:
@@ -39,8 +39,8 @@ def main():
     except firebirdsql.Error:
         print('{"erro":"falha_firebird"}')
         return 1
-    except ErroMySQL:
-        print('{"erro":"mysql"}')
+    except ErroSQLite:
+        print('{"erro":"sqlite"}')
         return 1
     except (OSError, ValueError, KeyError, OverflowError):
         print('{"erro":"verifique_firebird_configuracao_e_entrada"}')
